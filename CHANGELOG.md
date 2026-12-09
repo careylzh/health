@@ -8,7 +8,8 @@ Dated history, newest first. Versions follow `scripts/version.sh` (semantic).
 - After sleep and wake time, the morning questions now go: **positive observations** (column C),
   **negative observations** (column D), then **remarks** (column I). `skip` leaves a cell as it is;
   text is added below what is already there.
-- If a day's questions are never finished, the next morning drops them and starts from the top.
+- If a day's questions are never finished, the next morning saves what was answered to that day's
+  row, says so, and starts today's questions from the top.
 
 ### 2026-11-18 — Green days explained, days since TCM
 - "Good sign" is now just **Green**: green can mean a good streak or a new med or supplement

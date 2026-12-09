@@ -1,8 +1,8 @@
 """Sleep Log — a Telegram bot that asks for last night's sleep and wake time, then positive
 observations, negative observations and a remark every morning. It writes them to columns F, G,
 C, D and I of the health sheet, and replies with the past week's average. If today is already
-logged, the morning question is skipped. If yesterday's questions were never finished, they are
-dropped and today's start from the top. /remark, /positive and /negative edit today's notes at
+logged, the morning question is skipped. If yesterday's questions were never finished, what was
+answered is saved and today's start from the top. /remark, /positive and /negative edit today's notes at
 any time.
 
 Run:  python -m sleep_log.bot   (settings come from environment variables / .env, see README)
@@ -39,7 +39,7 @@ HELP = (
     "/remark text · /positive text · /negative text — add to today's notes\n"
     "Send one of those three with no text to see what's there first.\n"
     "If today is already logged, I don't ask that morning.\n"
-    "Unfinished questions from an earlier day are dropped when I ask the next day.\n"
+    "If a day's questions aren't finished, I save what you answered when I ask the next day.\n"
     "Times without am/pm are 24 h. Reply 'skip' to leave one blank."
 )
 
@@ -93,9 +93,9 @@ async def morning(ctx: ContextTypes.DEFAULT_TYPE) -> None:
     sheet: Sheet = ctx.bot_data["sheet"]
     day = today(ctx)
     if ctx.chat_data.get("step") in LOG_STEPS and ctx.chat_data.get("day") != day.isoformat():
-        # Yesterday's questions were never finished: drop them and start today's from the top.
-        log.info("dropping an unfinished /log for %s", ctx.chat_data.get("day"))
-        ctx.chat_data.clear()
+        # An earlier day's questions were never finished: keep what was answered, then start
+        # today's from the top.
+        await finish_unfinished(ctx, ctx.job.chat_id)
     try:
         done = await asyncio.to_thread(sheet.logged, day)
     except Exception:  # can't read the sheet: asking is safer than staying silent
@@ -257,27 +257,21 @@ async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await save(update, ctx, None if skip else text)
 
 
-async def save(update: Update, ctx: ContextTypes.DEFAULT_TYPE, remarks: str | None) -> None:
+async def write_answers(ctx: ContextTypes.DEFAULT_TYPE, data: dict, remarks: str | None) -> list[str] | None:
+    """Write a /log's answers to the row for its day. None if nothing was answered; otherwise the
+    lines that say what was saved. Raises if the sheet can't be written."""
     sheet: Sheet = ctx.bot_data["sheet"]
-    day = date.fromisoformat(ctx.chat_data["day"])
-    sleep, wake = ctx.chat_data.get("sleep"), ctx.chat_data.get("wake")
-    notes = {k: ctx.chat_data.get(k) for k in ("positive", "negative")}
-    ctx.chat_data.clear()
+    day = date.fromisoformat(data["day"])
+    sleep, wake = data.get("sleep"), data.get("wake")
+    notes = {k: data.get(k) for k in ("positive", "negative")}
     if sleep is None and wake is None and remarks is None and not any(notes.values()):
-        await update.message.reply_text("Nothing to save.")
-        return
+        return None
     old = ("", "", "")
-    try:
-        if sleep is not None or wake is not None or remarks is not None:
-            old = await asyncio.to_thread(sheet.write_entry, day, sleep, wake, remarks)
-        for kind, text in notes.items():
-            if text is not None:  # added below any existing text in C / D
-                await asyncio.to_thread(sheet.write_note, day, kind, text)
-        avg, n = await asyncio.to_thread(sheet.week, today(ctx))
-    except Exception as e:  # tell the user rather than failing silently
-        log.exception("sheet write failed")
-        await update.message.reply_text(f"⚠️ Couldn't update the sheet: {e}")
-        return
+    if sleep is not None or wake is not None or remarks is not None:
+        old = await asyncio.to_thread(sheet.write_entry, day, sleep, wake, remarks)
+    for kind, text in notes.items():
+        if text is not None:  # added below any existing text in C / D
+            await asyncio.to_thread(sheet.write_note, day, kind, text)
     lines = [f"Saved {day.day}/{day.month}: slept {sleep or '—'}, woke {wake or '—'}."]
     replaced = [f"{lbl} was {o}" for lbl, o, new in (("sleep", old[0], sleep), ("wake", old[1], wake)) if o and new]
     if replaced:
@@ -287,8 +281,40 @@ async def save(update: Update, ctx: ContextTypes.DEFAULT_TYPE, remarks: str | No
         lines.append(" and ".join(saved) + " saved.")
     if remarks is not None:
         lines.append("Remark added." if old[2].strip() and old[2].strip() != remarks.strip() else "Remark saved.")
+    return lines
+
+
+async def save(update: Update, ctx: ContextTypes.DEFAULT_TYPE, remarks: str | None) -> None:
+    data = dict(ctx.chat_data)
+    ctx.chat_data.clear()
+    sheet: Sheet = ctx.bot_data["sheet"]
+    try:
+        lines = await write_answers(ctx, data, remarks)
+        if lines is None:
+            await update.message.reply_text("Nothing to save.")
+            return
+        avg, n = await asyncio.to_thread(sheet.week, today(ctx))
+    except Exception as e:  # tell the user rather than failing silently
+        log.exception("sheet write failed")
+        await update.message.reply_text(f"⚠️ Couldn't update the sheet: {e}")
+        return
     lines.append(fmt_week(avg, n))
     await update.message.reply_text("\n".join(lines))
+
+
+async def finish_unfinished(ctx: ContextTypes.DEFAULT_TYPE, chat_id: int) -> None:
+    """Save whatever was answered of an earlier day's unfinished /log, then forget it."""
+    data = dict(ctx.chat_data)
+    ctx.chat_data.clear()
+    log.info("closing an unfinished /log for %s", data.get("day"))
+    try:
+        lines = await write_answers(ctx, data, None)
+    except Exception as e:
+        log.exception("sheet write failed")
+        await ctx.bot.send_message(chat_id, f"⚠️ Couldn't save yesterday's unfinished answers: {e}")
+        return
+    if lines:
+        await ctx.bot.send_message(chat_id, "Yesterday's questions weren't finished. " + "\n".join(lines))
 
 
 async def post_init(app: Application) -> None:

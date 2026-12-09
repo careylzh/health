@@ -22,8 +22,8 @@ Past 7 days: avg 6.8 h (5 of 7 nights logged).
 - **Already logged → no question.** If today's row already has a sleep and a wake time (from
   `/log` earlier, or typed into the sheet), the 08:00 question is skipped. If the bot was down at
   08:00, it asks when it starts, up to 12:00.
-- **Unfinished → dropped next morning.** If you never finish a day's questions, the next morning
-  drops them (nothing from that day is saved) and starts again from the sleep question.
+- **Unfinished → saved next morning.** If you never finish a day's questions, the next morning
+  saves what you did answer to that day's row, tells you, and starts again from the sleep question.
 - **Observations and remarks** are added on a new line below any text already in the cell. The bot
   never replaces what you typed. `skip` leaves that cell as it is.
 

@@ -227,20 +227,40 @@ def test_only_observations_skip_the_entry_write():
     assert "Positive observation saved." in replies[-1]
 
 
-def test_unfinished_log_from_yesterday_is_dropped_and_today_starts_over():
+def test_unfinished_log_from_yesterday_keeps_answers_and_today_starts_over():
     ctx, sheet, fbot, _, update = make()
-    ctx.chat_data.update(step="negative", day="2000-01-01", sleep="23:00", wake="07:00",
+    ctx.chat_data.update(step="negative", day="2026-12-08", sleep="23:00", wake="07:00",
                          positive="calm", negative=None)
     asyncio.run(bot.morning(ctx))
-    assert fbot.sent == [bot.Q_SLEEP]
-    assert ctx.chat_data["step"] == "sleep" and ctx.chat_data["day"] != "2000-01-01"
+    assert sheet.writes == [(date(2026, 12, 8), "23:00", "07:00", None)]
+    assert sheet.note_writes == [(date(2026, 12, 8), "positive", "calm")]
+    assert "weren't finished" in fbot.sent[0] and "Saved 8/12" in fbot.sent[0]
+    assert fbot.sent[-1] == bot.Q_SLEEP
+    assert ctx.chat_data["step"] == "sleep" and ctx.chat_data["day"] != "2026-12-08"
     assert ctx.chat_data["sleep"] is None and ctx.chat_data["positive"] is None
-    assert not sheet.writes and not sheet.note_writes
 
 
-def test_unfinished_log_from_yesterday_is_dropped_even_when_today_is_logged():
+def test_unfinished_log_with_no_answers_is_dropped_quietly():
+    ctx, sheet, fbot, _, _ = make()
+    ctx.chat_data.update(step="sleep", day="2026-12-08", sleep=None, wake=None)
+    asyncio.run(bot.morning(ctx))
+    assert fbot.sent == [bot.Q_SLEEP] and not sheet.writes and not sheet.note_writes
+
+
+def test_unfinished_log_is_saved_even_when_today_is_logged():
     ctx, sheet, fbot, _, _ = make()
     sheet.is_logged = True
-    ctx.chat_data.update(step="wake", day="2000-01-01", sleep="23:00")
+    ctx.chat_data.update(step="wake", day="2026-12-08", sleep="23:00")
     asyncio.run(bot.morning(ctx))
-    assert fbot.sent == [] and ctx.chat_data == {}
+    assert sheet.writes == [(date(2026, 12, 8), "23:00", None, None)]
+    assert len(fbot.sent) == 1 and "Saved 8/12" in fbot.sent[0] and ctx.chat_data == {}
+
+
+def test_unfinished_log_save_failure_is_reported_and_today_still_asked():
+    ctx, sheet, fbot, _, _ = make()
+    def boom(*a):
+        raise RuntimeError("network")
+    sheet.write_entry = boom
+    ctx.chat_data.update(step="wake", day="2026-12-08", sleep="23:00")
+    asyncio.run(bot.morning(ctx))
+    assert "Couldn't save" in fbot.sent[0] and fbot.sent[-1] == bot.Q_SLEEP
