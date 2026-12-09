@@ -51,5 +51,9 @@ Rules and commands → [AGENTS.md](AGENTS.md). Open work → [TODO.md](TODO.md).
   - Read-only dry run of the bot against the live sheet: 7 green notes read correctly.
   - **Not yet seen:** the deployed bot writing the Note column.
 
+- 2026-12-09: the morning questions go sleep → wake → positive → negative → remarks. An unfinished
+  earlier day is dropped at the next morning question. 67 pytest tests.
+  - **Not yet seen:** the deployed bot asking the new questions in Telegram.
+
 ## Next
 Top of [TODO.md](TODO.md).

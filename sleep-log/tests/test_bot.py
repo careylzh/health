@@ -65,13 +65,20 @@ def test_morning_flow_writes_and_reports_week():
     asyncio.run(bot.on_text(update("11.30pm"), ctx))
     assert replies[-1] == bot.Q_WAKE
     asyncio.run(bot.on_text(update("7am"), ctx))
-    assert replies[-1] == bot.Q_REMARKS and not sheet.writes
+    assert replies[-1] == bot.Q_POSITIVE
+    asyncio.run(bot.on_text(update("calm"), ctx))
+    assert replies[-1] == bot.Q_NEGATIVE
+    asyncio.run(bot.on_text(update("headache"), ctx))
+    assert replies[-1] == bot.Q_REMARKS and not sheet.writes and not sheet.note_writes
     asyncio.run(bot.on_text(update("woke once at 3"), ctx))
     day, s, w, r = sheet.writes[0]
     assert (s, w, r) == ("23:30", "07:00", "woke once at 3")
     assert isinstance(day, date)
     assert "slept 23:30, woke 07:00" in replies[-1]
     assert "sleep was 23:00" in replies[-1]
+    assert [w[1:] for w in sheet.note_writes] == [("positive", "calm"), ("negative", "headache")]
+    assert all(w[0] == day for w in sheet.note_writes)
+    assert "Positive observation and Negative observation saved." in replies[-1]
     assert "avg 7.2 h (5 of 7 nights logged)" in replies[-1]
     assert ctx.chat_data == {}
 
@@ -82,9 +89,11 @@ def test_both_times_in_one_message_and_bad_input():
     asyncio.run(bot.on_text(update("dunno"), ctx))
     assert "didn't get" in replies[-1] and not sheet.writes
     asyncio.run(bot.on_text(update("23:30 06:45"), ctx))
-    assert replies[-1] == bot.Q_REMARKS
-    asyncio.run(bot.on_text(update("skip"), ctx))
+    assert replies[-1] == bot.Q_POSITIVE
+    for _ in range(3):
+        asyncio.run(bot.on_text(update("skip"), ctx))
     assert sheet.writes[0][1:] == ("23:30", "06:45", None)
+    assert not sheet.note_writes
 
 
 def test_skip_leaves_cell_unchanged():
@@ -92,7 +101,8 @@ def test_skip_leaves_cell_unchanged():
     asyncio.run(bot.morning(ctx))
     asyncio.run(bot.on_text(update("skip"), ctx))
     asyncio.run(bot.on_text(update("07:00"), ctx))
-    asyncio.run(bot.on_text(update("skip"), ctx))
+    for _ in range(3):
+        asyncio.run(bot.on_text(update("skip"), ctx))
     assert sheet.writes[0][1:] == (None, "07:00", None)
 
 
@@ -130,8 +140,8 @@ def test_morning_asks_when_sheet_check_fails():
 def test_remark_only_is_saved():
     ctx, sheet, _, replies, update = make()
     asyncio.run(bot.morning(ctx))
-    asyncio.run(bot.on_text(update("skip"), ctx))
-    asyncio.run(bot.on_text(update("skip"), ctx))
+    for _ in range(4):
+        asyncio.run(bot.on_text(update("skip"), ctx))
     asyncio.run(bot.on_text(update("napped 2pm"), ctx))
     assert sheet.writes[0][1:] == (None, None, "napped 2pm")
     assert "Remark saved." in replies[-1]
@@ -205,3 +215,32 @@ def test_strangers_cannot_use_note_commands():
     ctx, sheet, _, replies, update = make(chat_id=999)
     run_cmd("remark", update, ctx, "/remark hello")
     assert not sheet.note_writes and not replies
+
+
+def test_only_observations_skip_the_entry_write():
+    ctx, sheet, _, replies, update = make()
+    asyncio.run(bot.morning(ctx))
+    for text in ("skip", "skip", "good mood", "skip", "skip"):
+        asyncio.run(bot.on_text(update(text), ctx))
+    assert not sheet.writes
+    assert [w[1:] for w in sheet.note_writes] == [("positive", "good mood")]
+    assert "Positive observation saved." in replies[-1]
+
+
+def test_unfinished_log_from_yesterday_is_dropped_and_today_starts_over():
+    ctx, sheet, fbot, _, update = make()
+    ctx.chat_data.update(step="negative", day="2000-01-01", sleep="23:00", wake="07:00",
+                         positive="calm", negative=None)
+    asyncio.run(bot.morning(ctx))
+    assert fbot.sent == [bot.Q_SLEEP]
+    assert ctx.chat_data["step"] == "sleep" and ctx.chat_data["day"] != "2000-01-01"
+    assert ctx.chat_data["sleep"] is None and ctx.chat_data["positive"] is None
+    assert not sheet.writes and not sheet.note_writes
+
+
+def test_unfinished_log_from_yesterday_is_dropped_even_when_today_is_logged():
+    ctx, sheet, fbot, _, _ = make()
+    sheet.is_logged = True
+    ctx.chat_data.update(step="wake", day="2000-01-01", sleep="23:00")
+    asyncio.run(bot.morning(ctx))
+    assert fbot.sent == [] and ctx.chat_data == {}
