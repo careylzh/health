@@ -26,7 +26,7 @@ NOTE_MAX = 140
 _DATE = r"(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?"
 _SPAN = re.compile(rf"^{_DATE}(?:\s*[-–~]\s*{_DATE})?$")
 
-DEFAULT_DURATION_FORMULA = "=(G{r} - F{r} + (G{r} < F{r})) * 24"
+DEFAULT_DURATION_FORMULA = "=({w}{r} - {s}{r} + ({w}{r} < {s}{r})) * 24"
 
 
 def classify(rgb: dict | None) -> str | None:
@@ -106,7 +106,7 @@ def green_note(pharm: str, positive: str) -> str:
     return text if len(text) <= NOTE_MAX else text[: NOTE_MAX - 1].rstrip() + "…"
 
 
-Row = tuple[str, list[dict | None], str, str]  # date cell, A–I colours, pharmacology (B), positive (C)
+Row = tuple[str, list[dict | None], str, str]  # date cell, colours, pharmacology, positive
 
 
 def flags_by_day(tabs: list[tuple[list[Row], int]]) -> dict[date, dict[str, list[str]]]:
@@ -178,8 +178,10 @@ def shift_formula(formula: str, from_row: int, to_row: int) -> str:
     )
 
 
-def duration_formulas(template_formula: str | None, template_row: int, first_row: int, n: int) -> list[str]:
-    """Duration (E) formulas for rows first_row … first_row+n-1, copied from the template's."""
+def duration_formulas(template_formula: str | None, template_row: int, first_row: int, n: int,
+                      sleep_col: str, wake_col: str) -> list[str]:
+    """Duration formulas for rows first_row … first_row+n-1, copied from the template's. Without one,
+    they are built from the sleep and wake time column letters."""
     if not template_formula or not template_formula.startswith("="):
-        return [DEFAULT_DURATION_FORMULA.format(r=r) for r in range(first_row, first_row + n)]
+        return [DEFAULT_DURATION_FORMULA.format(r=r, s=sleep_col, w=wake_col) for r in range(first_row, first_row + n)]
     return [shift_formula(template_formula, template_row, r) for r in range(first_row, first_row + n)]

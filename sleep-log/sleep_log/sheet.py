@@ -17,17 +17,14 @@ from .flags import (
 )
 from .logic import (
     COL_DATE,
-    COL_REMARKS,
-    COL_SLEEP,
-    COL_WAKE,
-    NOTE_COLS,
-    check_header,
-    check_note_header,
+    columns,
     find_row,
     free_row,
     is_logged,
     merge_remarks,
+    missing_columns,
     nightly_hours,
+    tab_columns,
     week_average,
 )
 
@@ -53,32 +50,33 @@ class Sheet:
     def write_entry(
         self, day: date, sleep: str | None, wake: str | None, remarks: str | None
     ) -> tuple[str, str, str]:
-        """Write sleep/wake into F/G and remarks into I of the row for `day` (adding the date if
+        """Write the sleep time, wake time and remarks cells of the row for `day` (adding the date if
         missing). None leaves that cell as it is; remarks are added below any existing text.
-        Returns the previous (F, G, I) values."""
+        Returns the previous (sleep, wake, remarks) values."""
         ws = self._tab(day.year, fallback=True)
         if ws is None:
             raise RuntimeError(f"No tab for {day.year} in the sheet")
         rows = ws.get_all_values()
-        if reason := check_header(rows[0] if rows else []):
+        if reason := missing_columns(rows[0] if rows else [], "sleep", "wake", "remark"):
             raise RuntimeError(reason)
+        cols = tab_columns(rows)
         i = find_row(rows, day.year, day)
         old = ("", "", "")
         if i is None:
             i = free_row(rows, day.year)
             ws.update_cell(i + 1, COL_DATE + 1, f"{day.day}/{day.month}")
         else:
-            row = rows[i] + [""] * 9
-            old = (row[COL_SLEEP], row[COL_WAKE], row[COL_REMARKS])
+            row = rows[i] + [""] * len(rows[0])
+            old = (row[cols["sleep"]], row[cols["wake"]], row[cols["remark"]])
         if remarks is not None:
             remarks = merge_remarks(old[2], remarks)
         n = i + 1  # sheet rows are 1-based
         for col, value, mode in (
             # USER_ENTERED so "23:30" becomes a time value, like the hand-typed cells.
-            (COL_SLEEP, sleep, "USER_ENTERED"),
-            (COL_WAKE, wake, "USER_ENTERED"),
+            (cols["sleep"], sleep, "USER_ENTERED"),
+            (cols["wake"], wake, "USER_ENTERED"),
             # RAW so a remark starting with "=" or "+" is kept as text, not run as a formula.
-            (COL_REMARKS, remarks, "RAW"),
+            (cols["remark"], remarks, "RAW"),
         ):
             if value is not None:
                 a1 = gspread.utils.rowcol_to_a1(n, col + 1)
@@ -92,7 +90,8 @@ class Sheet:
             return ""
         rows = ws.get_all_values()
         i = find_row(rows, day.year, day)
-        return "" if i is None else (rows[i] + [""] * 9)[NOTE_COLS[kind]].strip()
+        col = tab_columns(rows)[kind]
+        return "" if i is None or col < 0 else (rows[i] + [""] * len(rows[0]))[col].strip()
 
     def write_note(self, day: date, kind: str, text: str) -> None:
         """Add text on a new line below a note column of the row for `day` (adding the date if
@@ -101,16 +100,16 @@ class Sheet:
         if ws is None:
             raise RuntimeError(f"No tab for {day.year} in the sheet")
         rows = ws.get_all_values()
-        if reason := check_note_header(rows[0] if rows else [], kind):
+        if reason := missing_columns(rows[0] if rows else [], kind):
             raise RuntimeError(reason)
-        col = NOTE_COLS[kind]
+        col = tab_columns(rows)[kind]
         i = find_row(rows, day.year, day)
         old = ""
         if i is None:
             i = free_row(rows, day.year)
             ws.update_cell(i + 1, COL_DATE + 1, f"{day.day}/{day.month}")
         else:
-            old = (rows[i] + [""] * 9)[col]
+            old = (rows[i] + [""] * len(rows[0]))[col]
         a1 = gspread.utils.rowcol_to_a1(i + 1, col + 1)
         # RAW so text starting with "=" or "+" is kept as text, not run as a formula.
         ws.update(range_name=a1, values=[[merge_remarks(old, text)]], value_input_option="RAW")
@@ -122,7 +121,7 @@ class Sheet:
             return False
         rows = ws.get_all_values()
         i = find_row(rows, day.year, day)
-        return i is not None and is_logged(rows[i])
+        return i is not None and is_logged(rows[i], tab_columns(rows))
 
     def week(self, today: date) -> tuple[float | None, int]:
         """Average main sleep over the 7 days ending today (current + previous year tabs)."""
@@ -136,18 +135,26 @@ class Sheet:
     # --- Colour flags (decision 0008) -------------------------------------------------------
 
     def _rows(self, ws: gspread.Worksheet) -> list[tuple[str, list[dict | None], str, str]]:
-        """Every row of a tab: date cell (as shown), A–I background colours, pharmacology (B)
-        and positive observation (C) text."""
+        """Every row of a tab: date cell (as shown), background colours up to the remarks column,
+        pharmacology and positive observation text. The testing and mapping columns' colours are
+        left out: they were added later and copied their neighbour's colour (decision 0010)."""
+        cols = columns(ws.row_values(1))
+        last = gspread.utils.rowcol_to_a1(ws.row_count, max(cols.values()) + 1)
+        added = {cols["testing"], cols["mapping"]}
         meta = self._book.fetch_sheet_metadata(params={
-            "ranges": f"'{ws.title}'!A1:I{ws.row_count}",
+            "ranges": f"'{ws.title}'!A1:{last}",
             "includeGridData": "true",
             "fields": "sheets.data.rowData.values(formattedValue,effectiveFormat.backgroundColor)",
         })
         out = []
         for row in meta["sheets"][0]["data"][0].get("rowData", []):
             cells = row.get("values", [])
-            text = [c.get("formattedValue", "") for c in cells] + [""] * 3
-            out.append((text[0], [c.get("effectiveFormat", {}).get("backgroundColor") for c in cells], text[1], text[2]))
+            text = [c.get("formattedValue", "") for c in cells]
+            def at(name: str) -> str:
+                return text[cols[name]] if 0 <= cols[name] < len(text) else ""
+            colours = [c.get("effectiveFormat", {}).get("backgroundColor")
+                       for i, c in enumerate(cells) if i not in added]
+            out.append((text[0] if text else "", colours, at("pharm"), at("positive")))
         return out
 
     def sync_flags(self, today: date) -> int | None:
@@ -190,7 +197,11 @@ class Sheet:
             log.warning("No earlier year tab to copy for %s", target)
             return None
         src = self._book.worksheet(src_title)
-        formulas = src.col_values(5, value_render_option="FORMULA")  # column E (Duration)
+        cols = columns(src.row_values(1))
+        if min(cols["duration"], cols["sleep"], cols["wake"]) < 0:
+            raise RuntimeError(f"Tab {src_title} has no duration, sleep time or wake time header")
+        dur, slp, wak = (gspread.utils.rowcol_to_a1(1, cols[c] + 1)[:-1] for c in ("duration", "sleep", "wake"))
+        formulas = src.col_values(cols["duration"] + 1, value_render_option="FORMULA")
         tpl_row = max((i for i, f in enumerate(formulas, 1) if str(f).startswith("=")), default=0)
         tpl_formula = formulas[tpl_row - 1] if tpl_row else None
 
@@ -211,7 +222,8 @@ class Sheet:
         new.format(f"A2:A{last}", {"numberFormat": {"type": "DATE", "pattern": "d/m"}})
         new.update(range_name=f"A2:A{last}", values=[[d.isoformat()] for d in days],
                    value_input_option="USER_ENTERED")
-        new.update(range_name=f"E2:E{last}", values=[[f] for f in duration_formulas(tpl_formula, tpl_row, 2, len(days))],
+        new.update(range_name=f"{dur}2:{dur}{last}",
+                   values=[[f] for f in duration_formulas(tpl_formula, tpl_row, 2, len(days), slp, wak)],
                    value_input_option="USER_ENTERED")
         log.info("Created tab %s from %s", target, src_title)
         return str(target)

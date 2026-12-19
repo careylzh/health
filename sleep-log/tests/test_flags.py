@@ -124,7 +124,7 @@ def test_shift_formula_moves_only_that_row():
 
 
 def test_duration_formulas_fall_back_to_the_standard_one():
-    assert duration_formulas(None, 0, 2, 2) == [
-        "=(G2 - F2 + (G2 < F2)) * 24", "=(G3 - F3 + (G3 < F3)) * 24",
+    assert duration_formulas(None, 0, 2, 2, "H", "I") == [
+        "=(I2 - H2 + (I2 < H2)) * 24", "=(I3 - H3 + (I3 < H3)) * 24",
     ]
-    assert duration_formulas("=G9-F9", 9, 2, 1) == ["=G2-F2"]
+    assert duration_formulas("=G9-F9", 9, 2, 1, "F", "G") == ["=G2-F2"]

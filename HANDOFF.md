@@ -55,5 +55,10 @@ Rules and commands → [AGENTS.md](AGENTS.md). Open work → [TODO.md](TODO.md).
   earlier day's answers are saved at the next morning question, then today starts over. 69 pytest tests.
   - **Not yet seen:** the deployed bot asking the new questions in Telegram.
 
+- 2026-12-19: two new sheet columns (C testing for, D mapping) and two new morning questions before
+  positive. The bot finds columns by header, so column letters in older entries here are out of date
+  (decision 0010). 74 pytest tests.
+  - **Not yet seen:** the deployed bot asking the new questions in Telegram.
+
 ## Next
 Top of [TODO.md](TODO.md).

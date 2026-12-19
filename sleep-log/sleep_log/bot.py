@@ -1,9 +1,10 @@
-"""Sleep Log — a Telegram bot that asks for last night's sleep and wake time, then positive
-observations, negative observations and a remark every morning. It writes them to columns F, G,
-C, D and I of the health sheet, and replies with the past week's average. If today is already
+"""Sleep Log — a Telegram bot that asks every morning for last night's sleep and wake time,
+what you're testing for, meds-to-symptom mapping, positive observations, negative observations and
+a remark. It writes them to the columns with those headers in the health sheet, and replies with the
+past week's average. If today is already
 logged, the morning question is skipped. If yesterday's questions were never finished, what was
-answered is saved and today's start from the top. /remark, /positive and /negative edit today's notes at
-any time.
+answered is saved and today's start from the top. /testing, /mapping, /positive, /negative and
+/remark add to today's notes at any time.
 
 Run:  python -m sleep_log.bot   (settings come from environment variables / .env, see README)
 """
@@ -25,19 +26,26 @@ from .sheet import Sheet
 BOT_NAME = "Sleep Log"
 Q_SLEEP = "🌙 What time did you sleep last night? (e.g. 23:30 or 11.30pm)"
 Q_WAKE = "☀️ What time did you wake up?"
+Q_TESTING = "🧪 What are you testing for? (or 'skip')"
+Q_MAPPING = "💊 Any meds-to-symptom mapping? (or 'skip')"
 Q_POSITIVE = "🌱 Any positive observations? (or 'skip')"
 Q_NEGATIVE = "🌧 Any negative observations? (or 'skip')"
 Q_REMARKS = "📝 Any other remarks? (or 'skip')"
 CATCH_UP = timedelta(hours=4)  # ask late (up to 12:00 for 08:00) if the bot was down at ASK_AT
-LOG_STEPS = ("sleep", "wake", "positive", "negative", "remarks")
-NOTE_LABELS = {"remark": "Remark", "positive": "Positive observation", "negative": "Negative observation"}
+NOTE_STEPS = ("testing", "mapping", "positive", "negative")  # asked in this order, the sheet's order
+LOG_STEPS = ("sleep", "wake", *NOTE_STEPS, "remarks")
+NOTE_LABELS = {
+    "testing": "Testing note", "mapping": "Meds-to-symptom mapping",
+    "positive": "Positive observation", "negative": "Negative observation", "remark": "Remark",
+}
 FLAGS_EVERY = timedelta(minutes=30)  # how often cell colours are copied to the `flags` tab
 MAX_ECHO = 3500  # keeps an echoed cell under Telegram's 4096-character message limit
 HELP = (
     "I ask at {at} every day.\n"
     "/log — answer now · /week — past 7 days · /cancel — stop asking\n"
-    "/remark text · /positive text · /negative text — add to today's notes\n"
-    "Send one of those three with no text to see what's there first.\n"
+    "/testing text · /mapping text · /positive text · /negative text · /remark text"
+    " — add to today's notes\n"
+    "Send one of those five with no text to see what's there first.\n"
     "If today is already logged, I don't ask that morning.\n"
     "If a day's questions aren't finished, I save what you answered when I ask the next day.\n"
     "Times without am/pm are 24 h. Reply 'skip' to leave one blank."
@@ -83,7 +91,7 @@ async def ask(chat_id: int, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     # The date is fixed when asking, so an answer sent after midnight still lands on the right row.
     ctx.chat_data.clear()
     ctx.chat_data.update(step="sleep", day=today(ctx).isoformat(), sleep=None, wake=None,
-                         positive=None, negative=None)
+                         **dict.fromkeys(NOTE_STEPS))
     await ctx.bot.send_message(chat_id, Q_SLEEP)
 
 
@@ -165,7 +173,7 @@ async def cmd_week(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def note_cmd(kind: str):
-    """Handler for /remark, /positive and /negative. With text it writes today's cell at once. With
+    """Handler for the note commands (/testing, /mapping, /positive, …). With text it writes today's cell at once. With
     no text it shows the cell and takes the next message."""
 
     async def handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -231,8 +239,8 @@ async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     elif step == "sleep":
         both = split_times(text)
         if len(both) == 2:  # "23:30 7:00" answers both questions at once
-            ctx.chat_data.update(sleep=both[0], wake=both[1], step="positive")
-            await update.message.reply_text(Q_POSITIVE)
+            ctx.chat_data.update(sleep=both[0], wake=both[1], step="testing")
+            await update.message.reply_text(Q_TESTING)
             return
         t = None if skip else parse_time(text)
         if t is None and not skip:
@@ -245,7 +253,13 @@ async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         if t is None and not skip:
             await update.message.reply_text("I didn't get that time. Try 07:00 or 7am (or 'skip').")
             return
-        ctx.chat_data.update(wake=t, step="positive")
+        ctx.chat_data.update(wake=t, step="testing")
+        await update.message.reply_text(Q_TESTING)
+    elif step == "testing":
+        ctx.chat_data.update(testing=None if skip else text, step="mapping")
+        await update.message.reply_text(Q_MAPPING)
+    elif step == "mapping":
+        ctx.chat_data.update(mapping=None if skip else text, step="positive")
         await update.message.reply_text(Q_POSITIVE)
     elif step == "positive":
         ctx.chat_data.update(positive=None if skip else text, step="negative")
@@ -263,14 +277,14 @@ async def write_answers(ctx: ContextTypes.DEFAULT_TYPE, data: dict, remarks: str
     sheet: Sheet = ctx.bot_data["sheet"]
     day = date.fromisoformat(data["day"])
     sleep, wake = data.get("sleep"), data.get("wake")
-    notes = {k: data.get(k) for k in ("positive", "negative")}
+    notes = {k: data.get(k) for k in NOTE_STEPS}
     if sleep is None and wake is None and remarks is None and not any(notes.values()):
         return None
     old = ("", "", "")
     if sleep is not None or wake is not None or remarks is not None:
         old = await asyncio.to_thread(sheet.write_entry, day, sleep, wake, remarks)
     for kind, text in notes.items():
-        if text is not None:  # added below any existing text in C / D
+        if text is not None:  # added below any existing text in that cell
             await asyncio.to_thread(sheet.write_note, day, kind, text)
     lines = [f"Saved {day.day}/{day.month}: slept {sleep or '—'}, woke {wake or '—'}."]
     replaced = [f"{lbl} was {o}" for lbl, o, new in (("sleep", old[0], sleep), ("wake", old[1], wake)) if o and new]
@@ -278,7 +292,7 @@ async def write_answers(ctx: ContextTypes.DEFAULT_TYPE, data: dict, remarks: str
         lines.append("(" + ", ".join(replaced) + ")")
     saved = [NOTE_LABELS[k] for k, v in notes.items() if v is not None]
     if saved:
-        lines.append(" and ".join(saved) + " saved.")
+        lines.append(" and ".join(filter(None, [", ".join(saved[:-1]), saved[-1]])) + " saved.")
     if remarks is not None:
         lines.append("Remark added." if old[2].strip() and old[2].strip() != remarks.strip() else "Remark saved.")
     return lines

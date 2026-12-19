@@ -8,11 +8,31 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-# Column indexes (0-based) in the year tab. Written: C/D (observations), F/G (times), I (remarks).
-COL_DATE, COL_POSITIVE, COL_NEGATIVE, COL_DURATION, COL_SLEEP, COL_WAKE, COL_REMARKS = 0, 2, 3, 4, 5, 6, 8
+COL_DATE = 0  # dates are always column A
 
-# The columns /remark, /positive and /negative write to. Each key must appear in that column's header.
-NOTE_COLS = {"remark": COL_REMARKS, "positive": COL_POSITIVE, "negative": COL_NEGATIVE}
+# Every other column is found by its header (case-insensitive "contains", like src/data/columns.ts),
+# so adding or moving a column in the sheet can't send an answer to the wrong place (decision 0010).
+COLUMN_KEYS = {
+    "pharm": "pharm",
+    "testing": "testing for",
+    "mapping": "symptom mapping",
+    "positive": "positive",
+    "negative": "negative",
+    "duration": "duration",
+    "sleep": "sleep time",
+    "wake": "wake time",
+    "remark": "remark",
+}
+
+
+def columns(header: list[str]) -> dict[str, int]:
+    """Column name -> 0-based index in this tab, or -1 when no header matches."""
+    names = [re.sub(r"\s+", " ", h or "").strip().lower() for h in header]
+    return {k: next((i for i, h in enumerate(names) if key in h), -1) for k, key in COLUMN_KEYS.items()}
+
+
+def tab_columns(rows: list[list[str]]) -> dict[str, int]:
+    return columns(rows[0] if rows else [])
 
 _TIME = re.compile(
     r"^(?P<h>\d{1,2})(?:[:.]?(?P<m>\d{2}))?(?::\d{2})?\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?$", re.I
@@ -71,18 +91,15 @@ def span_hours(start: int, end: int) -> float:
     return ((end - start) % 1440) / 60
 
 
-def row_hours(row: list[str]) -> float | None:
+def row_hours(row: list[str], cols: dict[str, int]) -> float | None:
     """Main sleep for a row: the Duration column if > 0, else computed from the times, else None."""
-    def cell(i: int) -> str:
-        return row[i].strip() if i < len(row) else ""
-
     try:
-        d = float(cell(COL_DURATION))
+        d = float(_cell(row, cols["duration"]))
         if d > 0:
             return d
     except ValueError:
         pass
-    s, w = clock_minutes(cell(COL_SLEEP)), clock_minutes(cell(COL_WAKE))
+    s, w = clock_minutes(_cell(row, cols["sleep"])), clock_minutes(_cell(row, cols["wake"]))
     if s is None or w is None:
         return None
     return span_hours(s, w) or None
@@ -122,7 +139,8 @@ def find_row(rows: list[list[str]], tab_year: int, day: date) -> int | None:
     hits = [i for i, d in enumerate(dates) if d == day]
     if not hits:
         return None
-    with_times = [i for i in hits if any(_cell(rows[i], c) for c in (COL_SLEEP, COL_WAKE))]
+    cols = tab_columns(rows)
+    with_times = [i for i in hits if any(_cell(rows[i], cols[c]) for c in ("sleep", "wake"))]
     return with_times[0] if with_times else hits[-1]
 
 
@@ -141,8 +159,9 @@ def nightly_hours(tabs: list[tuple[list[list[str]], int]]) -> dict[date, float]:
     """Merge (rows, tab_year) tabs into date -> main sleep hours. Unlogged nights are absent."""
     out: dict[date, float] = {}
     for rows, year in tabs:
+        cols = tab_columns(rows)
         for row, d in zip(rows, row_dates(rows, year)):
-            h = row_hours(row) if d else None
+            h = row_hours(row, cols) if d else None
             if d and h is not None and d not in out:
                 out[d] = h
     return out
@@ -154,29 +173,16 @@ def week_average(nights: dict[date, float], today: date) -> tuple[float | None, 
     return (sum(hs) / len(hs) if hs else None, len(hs))
 
 
-def check_header(header: list[str]) -> str | None:
-    """None if F/G/I look like the sleep, wake and remarks columns, else a reason not to write."""
-    f, g = _cell(header, COL_SLEEP).lower(), _cell(header, COL_WAKE).lower()
-    if "sleep" not in f or "wake" not in g:
-        return f"Columns F/G are '{f}' / '{g}', expected sleep time / wake time — not writing."
-    i = _cell(header, COL_REMARKS).lower()
-    if "remark" not in i:
-        return f"Column I is '{i}', expected remarks — not writing."
-    return None
+def missing_columns(header: list[str], *names: str) -> str | None:
+    """None if the header row has every named column, else a reason not to write."""
+    cols = columns(header)
+    gone = [f"'{COLUMN_KEYS[n]}'" for n in names if cols[n] < 0]
+    return f"No column header contains {' or '.join(gone)} — not writing." if gone else None
 
 
-def check_note_header(header: list[str], kind: str) -> str | None:
-    """None if the column for this note kind has the expected header, else a reason not to write."""
-    col = NOTE_COLS[kind]
-    name = _cell(header, col).lower()
-    if kind not in name:
-        return f"Column {'ABCDEFGHI'[col]} is '{name}', expected {kind} — not writing."
-    return None
-
-
-def is_logged(row: list[str]) -> bool:
+def is_logged(row: list[str], cols: dict[str, int]) -> bool:
     """True when a row already has both sleep and wake time, so the morning question is not needed."""
-    return bool(_cell(row, COL_SLEEP) and _cell(row, COL_WAKE))
+    return bool(_cell(row, cols["sleep"]) and _cell(row, cols["wake"]))
 
 
 def merge_remarks(old: str, new: str) -> str:
@@ -188,4 +194,4 @@ def merge_remarks(old: str, new: str) -> str:
 
 
 def _cell(row: list[str], i: int) -> str:
-    return row[i].strip() if i < len(row) else ""
+    return row[i].strip() if 0 <= i < len(row) else ""

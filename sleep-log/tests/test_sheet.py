@@ -7,6 +7,7 @@ from sleep_log.sheet import Sheet
 
 HEADER = ["Dates", "Pharm", "Positive Observations", "Negative observations ", "Duration",
           "Sleep time", "Wake time", "reasons", "remarks"]
+NEW_HEADER = HEADER[:2] + ["What you’re testing for", "Meds-to-Symptom Mapping"] + HEADER[2:]
 DAY = date(2026, 3, 2)
 
 
@@ -63,7 +64,7 @@ def test_missing_date_is_added_first():
 
 def test_wrong_header_refuses_to_write():
     sheet, ws = sheet_with([["Dates", "", "Something else"], ["2/3"]])
-    with pytest.raises(RuntimeError, match="Column C"):
+    with pytest.raises(RuntimeError, match="positive"):
         sheet.write_note(DAY, "positive", "calm")
     assert ws.cells == []
 
@@ -73,3 +74,21 @@ def test_read_note():
     assert sheet.read_note(DAY, "remark") == "old remark"
     assert sheet.read_note(DAY, "negative") == ""
     assert sheet.read_note(date(2026, 3, 9), "remark") == ""
+
+
+def test_new_layout_writes_every_answer_under_its_own_header():
+    sheet, ws = sheet_with([NEW_HEADER, ["2/3", "", "", "", "good", "", "", "", "", "", "old"]])
+    assert sheet.write_entry(DAY, "23:00", "07:00", "new") == ("", "", "old")
+    for kind in ("testing", "mapping", "positive", "negative"):
+        sheet.write_note(DAY, kind, kind)
+    assert ws.cells == [
+        ("H2", "23:00", "USER_ENTERED"), ("I2", "07:00", "USER_ENTERED"), ("K2", "old\nnew", "RAW"),
+        ("C2", "testing", "RAW"), ("D2", "mapping", "RAW"), ("E2", "good\npositive", "RAW"), ("F2", "negative", "RAW"),
+    ]
+
+
+def test_testing_note_refuses_a_tab_without_that_column():
+    sheet, ws = sheet_with(rows_with_day())
+    with pytest.raises(RuntimeError, match="testing for"):
+        sheet.write_note(DAY, "testing", "x")
+    assert ws.cells == [] and sheet.read_note(DAY, "testing") == ""

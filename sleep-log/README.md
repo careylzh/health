@@ -4,13 +4,16 @@ Every morning at **08:00** (Asia/Singapore) the bot asks:
 
 1. 🌙 What time did you sleep last night?
 2. ☀️ What time did you wake up?
-3. 🌱 Any positive observations?
-4. 🌧 Any negative observations?
-5. 📝 Any other remarks?
+3. 🧪 What are you testing for?
+4. 💊 Any meds-to-symptom mapping?
+5. 🌱 Any positive observations?
+6. 🌧 Any negative observations?
+7. 📝 Any other remarks?
 
-It writes the answers to **column F (Sleep time)**, **column G (Wake time)**, **column C
-(Positive Observations)**, **column D (Negative Observations)** and **column I (remarks)** of
-today's row in the health sheet. Then it replies with the **average sleep over the
+It writes the answers to today's row in the health sheet, under **Sleep time**, **Wake time**,
+**What you’re testing for**, **Meds-to-Symptom Mapping**, **Positive Observations**, **Negative
+observations** and **remarks**. It finds each column by its header, so columns can move, but don't
+rename those headers (decision 0010). Then it replies with the **average sleep over the
 past 7 days**:
 
 ```
@@ -24,7 +27,7 @@ Past 7 days: avg 6.8 h (5 of 7 nights logged).
   08:00, it asks when it starts, up to 12:00.
 - **Unfinished → saved next morning.** If you never finish a day's questions, the next morning
   saves what you did answer to that day's row, tells you, and starts again from the sleep question.
-- **Observations and remarks** are added on a new line below any text already in the cell. The bot
+- **Notes, observations and remarks** are added on a new line below any text already in the cell. The bot
   never replaces what you typed. `skip` leaves that cell as it is.
 
 - **Today's row** is the row dated today (the row for the night that just ended). If today has no
@@ -32,15 +35,17 @@ Past 7 days: avg 6.8 h (5 of 7 nights logged).
 - **Times:** `23:30`, `23.30`, `2330`, `11.30pm`, `7am`. Without am/pm it reads a 24-hour clock.
   You can send both times in one message (`23:30 7:00`). `skip` leaves that cell as it is.
 - **Weekly average:** the 7 days ending today, counting logged nights only. It uses the same rule
-  as the website: the Duration column if it is above 0, otherwise the time from F to G. Extra naps
+  as the website: the Duration column if it is above 0, otherwise the time from sleep to wake. Extra naps
   in the notes are not counted. A night with no entry is left out, not counted as 0.
 - Commands: `/log` asks now · `/week` shows the average · `/cancel` stops asking.
 - **Edit today's notes at any time:**
   | Command | Column | What it does |
   |---|---|---|
-  | `/remark text` | I (remarks) | Adds on a new line below the existing text. |
-  | `/positive text` | C (Positive Observations) | Adds on a new line below the existing text. |
-  | `/negative text` | D (Negative observations) | Adds on a new line below the existing text. |
+  | `/testing text` | What you’re testing for | Adds on a new line below the existing text. |
+  | `/mapping text` | Meds-to-Symptom Mapping | Adds on a new line below the existing text. |
+  | `/remark text` | remarks | Adds on a new line below the existing text. |
+  | `/positive text` | Positive Observations | Adds on a new line below the existing text. |
+  | `/negative text` | Negative observations | Adds on a new line below the existing text. |
 
   Send one with no text to see the cell first. Your next message is then used as the text (`skip`
   changes nothing). "Today" is today's row, the same row `/log` writes.

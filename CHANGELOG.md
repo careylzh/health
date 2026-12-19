@@ -4,6 +4,12 @@ Dated history, newest first. Versions follow `scripts/version.sh` (semantic).
 
 ## [Unreleased]
 
+### 2026-12-19 — Bot asks what you're testing for and meds-to-symptom mapping
+- Two new sheet columns before Positive Observations: **What you’re testing for** (C) and
+  **Meds-to-Symptom Mapping** (D). The bot asks for both, in that order, before the positive
+  observations. `/testing` and `/mapping` add to today's cells.
+- The bot now finds columns by header name instead of by letter (decision 0010).
+
 ### 2026-12-09 — Bot asks for observations; unfinished days are dropped
 - After sleep and wake time, the morning questions now go: **positive observations** (column C),
   **negative observations** (column D), then **remarks** (column I). `skip` leaves a cell as it is;

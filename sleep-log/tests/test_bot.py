@@ -65,6 +65,10 @@ def test_morning_flow_writes_and_reports_week():
     asyncio.run(bot.on_text(update("11.30pm"), ctx))
     assert replies[-1] == bot.Q_WAKE
     asyncio.run(bot.on_text(update("7am"), ctx))
+    assert replies[-1] == bot.Q_TESTING
+    asyncio.run(bot.on_text(update("earlier dinner"), ctx))
+    assert replies[-1] == bot.Q_MAPPING
+    asyncio.run(bot.on_text(update("X -> dry mouth"), ctx))
     assert replies[-1] == bot.Q_POSITIVE
     asyncio.run(bot.on_text(update("calm"), ctx))
     assert replies[-1] == bot.Q_NEGATIVE
@@ -76,9 +80,10 @@ def test_morning_flow_writes_and_reports_week():
     assert isinstance(day, date)
     assert "slept 23:30, woke 07:00" in replies[-1]
     assert "sleep was 23:00" in replies[-1]
-    assert [w[1:] for w in sheet.note_writes] == [("positive", "calm"), ("negative", "headache")]
+    assert [w[1:] for w in sheet.note_writes] == [
+        ("testing", "earlier dinner"), ("mapping", "X -> dry mouth"), ("positive", "calm"), ("negative", "headache")]
     assert all(w[0] == day for w in sheet.note_writes)
-    assert "Positive observation and Negative observation saved." in replies[-1]
+    assert "Testing note, Meds-to-symptom mapping, Positive observation and Negative observation saved." in replies[-1]
     assert "avg 7.2 h (5 of 7 nights logged)" in replies[-1]
     assert ctx.chat_data == {}
 
@@ -89,8 +94,8 @@ def test_both_times_in_one_message_and_bad_input():
     asyncio.run(bot.on_text(update("dunno"), ctx))
     assert "didn't get" in replies[-1] and not sheet.writes
     asyncio.run(bot.on_text(update("23:30 06:45"), ctx))
-    assert replies[-1] == bot.Q_POSITIVE
-    for _ in range(3):
+    assert replies[-1] == bot.Q_TESTING
+    for _ in range(5):
         asyncio.run(bot.on_text(update("skip"), ctx))
     assert sheet.writes[0][1:] == ("23:30", "06:45", None)
     assert not sheet.note_writes
@@ -101,7 +106,7 @@ def test_skip_leaves_cell_unchanged():
     asyncio.run(bot.morning(ctx))
     asyncio.run(bot.on_text(update("skip"), ctx))
     asyncio.run(bot.on_text(update("07:00"), ctx))
-    for _ in range(3):
+    for _ in range(5):
         asyncio.run(bot.on_text(update("skip"), ctx))
     assert sheet.writes[0][1:] == (None, "07:00", None)
 
@@ -140,7 +145,7 @@ def test_morning_asks_when_sheet_check_fails():
 def test_remark_only_is_saved():
     ctx, sheet, _, replies, update = make()
     asyncio.run(bot.morning(ctx))
-    for _ in range(4):
+    for _ in range(6):
         asyncio.run(bot.on_text(update("skip"), ctx))
     asyncio.run(bot.on_text(update("napped 2pm"), ctx))
     assert sheet.writes[0][1:] == (None, None, "napped 2pm")
@@ -220,7 +225,7 @@ def test_strangers_cannot_use_note_commands():
 def test_only_observations_skip_the_entry_write():
     ctx, sheet, _, replies, update = make()
     asyncio.run(bot.morning(ctx))
-    for text in ("skip", "skip", "good mood", "skip", "skip"):
+    for text in ("skip", "skip", "skip", "skip", "good mood", "skip", "skip"):
         asyncio.run(bot.on_text(update(text), ctx))
     assert not sheet.writes
     assert [w[1:] for w in sheet.note_writes] == [("positive", "good mood")]

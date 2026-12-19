@@ -4,13 +4,13 @@ from datetime import date
 import pytest
 
 from sleep_log.logic import (
-    check_header,
-    check_note_header,
     clock_minutes,
+    columns,
     find_row,
     free_row,
     is_logged,
     merge_remarks,
+    missing_columns,
     nightly_hours,
     parse_time,
     row_dates,
@@ -20,6 +20,8 @@ from sleep_log.logic import (
 )
 
 HEADER = ["Dates", "Pharm", "Positive Observations", "Negative observations ", "Duration", "Sleep time", "Wake time", "reasons", "remarks"]
+NEW_HEADER = HEADER[:2] + ["What you’re testing for", "Meds-to-Symptom Mapping"] + HEADER[2:]
+COLS = columns(HEADER)
 
 
 def r(d="", dur="", s="", w=""):
@@ -54,10 +56,10 @@ def test_clock_minutes_formats():
 
 
 def test_row_hours_duration_then_times_else_not_logged():
-    assert row_hours(r("1/11", "6.50", "00:00", "06:30")) == 6.5
-    assert row_hours(r("2/11", "0.00", "22:00", "01:30")) == 3.5  # wraps midnight
-    assert row_hours(r("3/11", "0.00")) is None  # placeholder is not zero sleep
-    assert row_hours(r("3/11")) is None
+    assert row_hours(r("1/11", "6.50", "00:00", "06:30"), COLS) == 6.5
+    assert row_hours(r("2/11", "0.00", "22:00", "01:30"), COLS) == 3.5  # wraps midnight
+    assert row_hours(r("3/11", "0.00"), COLS) is None  # placeholder is not zero sleep
+    assert row_hours(r("3/11"), COLS) is None
 
 
 def test_row_dates_carry_over_and_explicit_year():
@@ -88,25 +90,31 @@ def test_week_average_counts_logged_nights_only():
     assert week_average({}, date(2026, 1, 4)) == (None, 0)
 
 
-def test_check_header():
-    assert check_header(HEADER) is None
-    assert check_header(["Dates", "", "", "", "", "remarks", "x"]) is not None
-    assert check_header(HEADER[:8] + ["notes"]) is not None  # I must be remarks
+def test_columns_are_found_by_header_before_and_after_the_2026_12_19_insert():
+    assert columns(HEADER) == {"pharm": 1, "testing": -1, "mapping": -1, "positive": 2, "negative": 3,
+                               "duration": 4, "sleep": 5, "wake": 6, "remark": 8}
+    assert columns(NEW_HEADER) == {"pharm": 1, "testing": 2, "mapping": 3, "positive": 4, "negative": 5,
+                                   "duration": 6, "sleep": 7, "wake": 8, "remark": 10}
+    assert set(columns([]).values()) == {-1}
 
 
-def test_check_note_header_checks_only_that_column():
-    for kind in ("remark", "positive", "negative"):
-        assert check_note_header(HEADER, kind) is None
-    shifted = ["Dates", "Negative", "Positive", "Duration"] + HEADER[4:]
-    assert "Column C" not in (check_note_header(shifted, "positive") or "")
-    assert "Column D" in check_note_header(shifted, "negative")
-    assert "Column I" in check_note_header(HEADER[:8], "remark")
+def test_missing_columns_names_only_what_is_asked_for():
+    assert missing_columns(NEW_HEADER, "sleep", "wake", "remark", "testing", "mapping") is None
+    assert missing_columns(HEADER, "positive") is None
+    assert "'testing for'" in missing_columns(HEADER, "testing")
+    assert "'remark'" in missing_columns(HEADER[:8], "sleep", "remark")
+
+
+def test_week_merges_tabs_with_different_layouts():
+    new = [NEW_HEADER, ["1/1", "", "a", "b", "", "", "", "23:00", "06:00", "", ""]]
+    old = [HEADER, r("5/3", "9"), r("31/12", "5")]
+    assert week_average(nightly_hours([(new, 2026), (old, 2025)]), date(2026, 1, 2)) == (6, 2)
 
 
 def test_is_logged_needs_both_times():
-    assert is_logged(["3/11", "", "", "", "", "23:00", "07:00"])
-    assert not is_logged(["3/11", "", "", "", "", "23:00", ""])
-    assert not is_logged(["3/11"])
+    assert is_logged(["3/11", "", "", "", "", "23:00", "07:00"], COLS)
+    assert not is_logged(["3/11", "", "", "", "", "23:00", ""], COLS)
+    assert not is_logged(["3/11"], COLS)
 
 
 def test_merge_remarks_appends_never_replaces():
