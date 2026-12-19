@@ -63,6 +63,11 @@ const en = {
   mg: (n: number) => `${n} mg`,
   day: "Day",
 
+  effectsTitle: "Intended side effects",
+  effectHidden: (n: number) => `Effect ${n}`,
+  effectsNone: "None noted yet",
+  more: (n: number) => `+${n}`,
+
   calendarTitle: "Sleep calendar",
   weekdays: ["M", "T", "W", "T", "F", "S", "S"],
   shades: ["<4 h", "4–6", "6–8", "8+"],
@@ -126,6 +131,11 @@ const zh: typeof en = {
   missed: "漏服",
   mg: (n) => `${n} mg`,
   day: "日期",
+
+  effectsTitle: "预期副作用",
+  effectHidden: (n) => `作用 ${n}`,
+  effectsNone: "还没有记录",
+  more: (n) => `+${n}`,
 
   calendarTitle: "睡眠日历",
   weekdays: ["一", "二", "三", "四", "五", "六", "日"],

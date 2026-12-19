@@ -4,7 +4,7 @@ import { lithiumOn, lithiumRuns, parseMeds } from "./meds";
 import type { Night } from "./parse";
 
 const night = (iso: string, pharm: string): Night => ({
-  iso, mainHours: null, extraHours: 0, segments: [], sleepTime: null, wakeTime: null, tags: [], pharm,
+  iso, mainHours: null, extraHours: 0, segments: [], sleepTime: null, wakeTime: null, tags: [], pharm, intended: "",
 });
 
 describe("parseMeds", () => {

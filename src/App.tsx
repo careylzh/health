@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildDays } from "./data/days";
+import { effectRows } from "./data/effects";
 import { loadFlags, type FlagData } from "./data/flags";
 import { lithiumRuns } from "./data/meds";
 import { loadMilestones, type Milestone } from "./data/milestones";
@@ -11,6 +12,7 @@ import { unlockToken } from "./passcode";
 import { Cross } from "./Cross";
 import { CrossField } from "./CrossField";
 import { DayChart } from "./DayChart";
+import { Effects } from "./Effects";
 import { Milestones } from "./Milestones";
 import { SleepCalendar } from "./SleepCalendar";
 
@@ -48,7 +50,8 @@ export default function App() {
   const view = useMemo(() => {
     if (state.status !== "ready") return null;
     const { nights, flags, at } = state;
-    return { s: summarise(nights, range, at), days: buildDays(nights, flags.byDay, lithiumRuns(nights, at), range, at) };
+    const days = buildDays(nights, flags.byDay, lithiumRuns(nights, at), range, at);
+    return { s: summarise(nights, range, at), days, effects: effectRows(nights, days.map((d) => d.iso)) };
   }, [state, range]);
 
   return (
@@ -90,6 +93,7 @@ export default function App() {
               <li><b>{t.of(view.s.nights.length, range)}</b><span>{t.logged}</span></li>
             </ul>
             <DayChart days={view.days} milestones={state.milestones} lang={lang} unlocked={unlocked} />
+            <Effects rows={view.effects} days={view.days.map((d) => d.iso)} lang={lang} unlocked={unlocked} />
             <SleepCalendar days={view.days} lang={lang} />
             <button className="updated" onClick={fetchData} aria-label={t.refresh}>↻ {t.updated(formatTime(state.at, lang))}</button>
           </>

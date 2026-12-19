@@ -50,8 +50,8 @@ export async function loadNights(today: Date, fetchText: Fetcher = defaultFetch)
       if (!old) byIso.set(n.iso, n);
       else {
         const keep = old.mainHours === null && n.mainHours !== null ? n : old;
-        const pharm = [...new Set([old.pharm, n.pharm].filter(Boolean))].join("\n");
-        byIso.set(n.iso, { ...keep, tags: [...new Set([...old.tags, ...n.tags])], pharm });
+        const both = (k: "pharm" | "intended") => [...new Set([old[k], n[k]].filter(Boolean))].join("\n");
+        byIso.set(n.iso, { ...keep, tags: [...new Set([...old.tags, ...n.tags])], pharm: both("pharm"), intended: both("intended") });
       }
     }
   }

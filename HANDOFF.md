@@ -66,5 +66,9 @@ Rules and commands → [AGENTS.md](AGENTS.md). Open work → [TODO.md](TODO.md).
     unlocked, 30 and 90 days) and 1200 px. All five milestones found their dates.
   - **Not yet seen:** a real phone.
 
+- 2026-12-19: sheet column D is now **Intended side effects (TCM/allopathic)**; mapping is E and the
+  rest moved one right. The site draws it (decision 0012); the bot neither asks for nor writes it.
+  - **Not yet seen:** a real entry on the live site (the column was empty at deploy).
+
 ## Next
 Top of [TODO.md](TODO.md).

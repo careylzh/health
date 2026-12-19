@@ -181,6 +181,12 @@ h2 { margin: 0; font-size: clamp(18px, 4.4vw, 24px); letter-spacing: -0.02em; fo
 .hit { fill: transparent; cursor: pointer; }
 .detail { min-height: 44px; margin: 10px 0 0; padding: 11px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.6); font-size: 14px; line-height: 1.5; }
 
+/* ---------- intended side effects: tracks line up with the day chart (62px / 6px gutters) ---------- */
+.effects { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0 6px 0 62px; list-style: none; display: grid; gap: 12px; }
+.e-name { display: block; margin-bottom: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.e-track { display: grid; height: 16px; background: linear-gradient(var(--grid), var(--grid)) center / 100% 1px no-repeat; }
+.e-track i { margin: 0 min(1px, 10%); border-radius: 3px; background: var(--accent); }
+
 /* ---------- sleep calendar ---------- */
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .cal-h { text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-3); }
@@ -197,3 +203,4 @@ h2 { margin: 0; font-size: clamp(18px, 4.4vw, 24px); letter-spacing: -0.02em; fo
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.e-none { margin: 0; }

@@ -4,6 +4,10 @@ Dated history, newest first. Versions follow `scripts/version.sh` (semantic).
 
 ## [Unreleased]
 
+### 2026-12-19 — Intended side effects on the page
+- New sheet column **Intended side effects (TCM/allopathic)** (D). The site shows each effect as a row
+  of marks on the days it was noted, under the day chart (decision 0012). The bot doesn't ask for it.
+
 ### 2026-12-19 — One visual page with medication milestones
 - The site is now a single page: a five-point medication timeline, three numbers, one day-by-day
   picture (sleep, mood, appetite, body, red days, medication) and a sleep calendar (decision 0011).

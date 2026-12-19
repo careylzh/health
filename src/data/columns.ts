@@ -8,6 +8,7 @@ export const COLUMN_KEYS = {
   negative: "negative",
   remarks: "remark",
   pharm: "pharmacology",
+  intended: "intended side effect",
 } as const;
 
 export type ColumnName = keyof typeof COLUMN_KEYS;

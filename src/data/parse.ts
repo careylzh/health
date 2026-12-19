@@ -17,6 +17,8 @@ export interface Night {
   /** The pharmacology cell(s) for this date, verbatim. Only the passcode-gated meds page reads
    *  it, through src/data/meds.ts (decision 0008). */
   pharm: string;
+  /** The intended side effects cell(s), verbatim. Wording shows only when unlocked (decision 0012). */
+  intended: string;
 }
 
 export const totalHours = (n: Night) => (n.mainHours ?? 0) + n.extraHours;
@@ -61,6 +63,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
         sleep: get(r, col.sleep),
         wake: get(r, col.wake),
         pharm: get(r, col.pharm),
+        intended: get(r, col.intended),
         notes: [get(r, col.positive), get(r, col.negative), get(r, col.remarks)].filter(Boolean).join("\n"),
       },
     });
@@ -70,7 +73,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
   // carry-over. Once any Jan–Oct row is seen, later Nov/Dec rows are this year's — even in a tab
   // with no Jan/Feb rows at all.
   let seenEarly = false;
-  const byIso = new Map<string, { duration: number | null; sleep: number | null; wake: number | null; notes: string[]; pharm: string[] }>();
+  const byIso = new Map<string, { duration: number | null; sleep: number | null; wake: number | null; notes: string[]; pharm: string[]; intended: string[] }>();
   for (const r of raw) {
     if (r.month <= 10) seenEarly = true;
     const year = r.year ?? (!seenEarly && r.month >= 11 ? tabYear - 1 : tabYear);
@@ -82,7 +85,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
       wake: parseClock(r.cells.wake),
     };
     const prev = byIso.get(iso);
-    if (!prev) byIso.set(iso, { ...entry, notes: r.cells.notes ? [r.cells.notes] : [], pharm: r.cells.pharm ? [r.cells.pharm] : [] });
+    if (!prev) byIso.set(iso, { ...entry, notes: r.cells.notes ? [r.cells.notes] : [], pharm: r.cells.pharm ? [r.cells.pharm] : [], intended: r.cells.intended ? [r.cells.intended] : [] });
     else {
       // Duplicate date: the row with sleep data wins for numbers; notes are concatenated.
       prev.duration ??= entry.duration;
@@ -90,6 +93,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
       prev.wake ??= entry.wake;
       if (r.cells.notes) prev.notes.push(r.cells.notes);
       if (r.cells.pharm) prev.pharm.push(r.cells.pharm);
+      if (r.cells.intended) prev.intended.push(r.cells.intended);
     }
   }
 
@@ -107,7 +111,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
 
   const nights: Night[] = [];
   for (const iso of tagsByIso.keys()) {
-    if (!byIso.has(iso)) byIso.set(iso, { duration: null, sleep: null, wake: null, notes: [], pharm: [] });
+    if (!byIso.has(iso)) byIso.set(iso, { duration: null, sleep: null, wake: null, notes: [], pharm: [], intended: [] });
   }
   for (const [iso, e] of byIso) {
     let main = e.duration;
@@ -129,6 +133,7 @@ export function parseSheet(csv: string, tabYear: number): Night[] {
       wakeTime: e.wake,
       tags: [...(tagsByIso.get(iso) ?? [])],
       pharm: e.pharm.join("\n"),
+      intended: e.intended.join("\n"),
     });
   }
   return nights.sort((a, b) => a.iso.localeCompare(b.iso));
