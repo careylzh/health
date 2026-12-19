@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSheet, totalHours, type Night } from "./parse";
 import { HEADER, TAB_2026, row } from "./fixtures";
+import { parseCsv } from "./csv";
 
 const nights = parseSheet(TAB_2026, 2026);
 const get = (iso: string) => nights.find((n) => n.iso === iso) as Night;
@@ -50,5 +51,14 @@ describe("parseSheet", () => {
     const csv = [HEADER, row(["15/12", "", "", "", "7.00", "", "", "", ""]), row(["30/10", "", "", "", "7.00", "", "", "", ""]),
       row(["2/11", "", "", "", "7.00", "", "", "", ""])].join("\n");
     expect(parseSheet(csv, 2026).map((n) => n.iso)).toEqual(["2025-12-15", "2026-10-30", "2026-11-02"]);
+  });
+});
+
+describe("added columns (decision 0010)", () => {
+  it("gives the same nights when two columns are inserted before Positive Observations", () => {
+    const wide = parseCsv(TAB_2026)
+      .map((r, i) => row([...r.slice(0, 2), i ? "a test" : "What you’re testing for", i ? "dizzy, no appetite" : "Meds-to-Symptom Mapping", ...r.slice(2)]))
+      .join("\n");
+    expect(parseSheet(wide, 2026)).toEqual(parseSheet(TAB_2026, 2026));
   });
 });
