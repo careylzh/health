@@ -1,6 +1,6 @@
 // SYNTHETIC rows only (AGENTS.md).
 import { describe, expect, it } from "vitest";
-import { loadFlags, parseFlags, summariseFlags } from "./flags";
+import { loadFlags, parseFlags } from "./flags";
 import { HEADER, TAB_2026 } from "./fixtures";
 
 const FLAGS_CSV = [
@@ -39,16 +39,5 @@ describe("parseFlags", () => {
   it("a failed fetch is no flags, not an error", async () => {
     const f = await loadFlags(async () => { throw new Error("offline"); });
     expect(f.byDay.size).toBe(0);
-  });
-});
-
-describe("summariseFlags", () => {
-  it("counts each flag over the days ending today", () => {
-    const s = summariseFlags(parseFlags(FLAGS_CSV).byDay, 7, new Date(2026, 10, 5));
-    expect(s.days.map((d) => d.iso)).toEqual([
-      "2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05",
-    ]);
-    expect(s.counts).toEqual({ severe: 1, nosleep: 1, green: 2 });
-    expect(s.days[4].flags).toEqual(["nosleep", "green"]);
   });
 });

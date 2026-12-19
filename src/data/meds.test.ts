@@ -1,6 +1,6 @@
 // SYNTHETIC phrases only, modelled on the sheet's wording — never real rows (AGENTS.md).
 import { describe, expect, it } from "vitest";
-import { lithiumOn, lithiumRuns, parseMeds, summariseMeds } from "./meds";
+import { lithiumOn, lithiumRuns, parseMeds } from "./meds";
 import type { Night } from "./parse";
 
 const night = (iso: string, pharm: string): Night => ({
@@ -78,24 +78,5 @@ describe("lithiumRuns (blank = no change)", () => {
     expect(lithiumOn(runs, "2026-10-05")).toEqual({ kind: "taken", mg: 400 });
     expect(lithiumOn(runs, "2026-10-20")).toEqual({ kind: "missed", mg: 400 });
     expect(lithiumOn(runs, "2026-11-04")).toEqual({ kind: "taken", mg: 200 });
-  });
-});
-
-describe("summariseMeds", () => {
-  it("counts every calendar day for lithium and only written nights for mirtazapine", () => {
-    const ns = [
-      night("2026-10-30", "missed lithium 200mg"),
-      night("2026-11-01", "resumed Li 200mg, Mirt 7.5"),
-      night("2026-11-03", "Mirt 3.75mg"),
-      night("2026-11-04", "Mirt 7.5mg"),
-      night("2026-11-05", ""),
-    ];
-    const today = new Date(2026, 10, 5);
-    const s = summariseMeds(ns, lithiumRuns(ns, today), 7, today);
-    // 30–31 Oct missed (carried), 1–5 Nov taken (carried over blanks).
-    expect(s).toEqual({
-      days: 7, liTaken: 5, liMissed: 2, mirtNights: 3,
-      mirtDoses: [[7.5, 2], [3.75, 1]], lastMirt: "2026-11-04",
-    });
   });
 });

@@ -115,36 +115,3 @@ export function lithiumOn(runs: LiRun[], iso: string): LiState | null {
   const r = runs.find((x) => x.from <= iso && iso <= x.to);
   return r ? r.state : null;
 }
-
-export interface MedsSummary {
-  days: number;
-  liTaken: number;
-  liMissed: number;
-  mirtNights: number;
-  /** [dose mg, nights], most-used first. */
-  mirtDoses: [number, number][];
-  lastMirt: string | null;
-}
-
-/** Counts over the `days` calendar days ending today. Lithium uses the carried-forward state. */
-export function summariseMeds(nights: Night[], runs: LiRun[], days: number, today: Date): MedsSummary {
-  const end = isoOf(today), start = addDays(end, -(days - 1));
-  let liTaken = 0, liMissed = 0;
-  for (let iso = start; iso <= end; iso = addDays(iso, 1)) {
-    const li = lithiumOn(runs, iso);
-    if (li?.kind === "taken") liTaken++;
-    if (li?.kind === "missed") liMissed++;
-  }
-  const doses = new Map<number, number>();
-  let lastMirt: string | null = null;
-  for (const n of nights) {
-    if (n.iso < start || n.iso > end) continue;
-    const { mirtMg } = parseMeds(n.pharm);
-    if (mirtMg !== null) {
-      doses.set(mirtMg, (doses.get(mirtMg) ?? 0) + 1);
-      if (!lastMirt || n.iso > lastMirt) lastMirt = n.iso;
-    }
-  }
-  const mirtDoses = [...doses].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-  return { days, liTaken, liMissed, mirtNights: mirtDoses.reduce((a, [, k]) => a + k, 0), mirtDoses, lastMirt };
-}

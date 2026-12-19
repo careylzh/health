@@ -53,26 +53,3 @@ export async function loadFlags(fetchText: (url: string) => Promise<string>): Pr
     return noFlags(); // flags are extra: the sleep pages still work without them
   }
 }
-
-export interface FlagSummary {
-  /** Days in range carrying each flag. */
-  counts: Record<Flag, number>;
-  /** Every day of the range, oldest first, with its flags (empty = none). */
-  days: { iso: string; flags: Flag[] }[];
-}
-
-const isoOf = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** The `days` days ending today. */
-export function summariseFlags(flags: Map<string, Flag[]>, days: number, today: Date): FlagSummary {
-  const counts: Record<Flag, number> = { severe: 0, nosleep: 0, green: 0 };
-  const list: FlagSummary["days"] = [];
-  for (let k = days - 1; k >= 0; k--) {
-    const iso = isoOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - k));
-    const f = flags.get(iso) ?? [];
-    for (const x of f) counts[x]++;
-    list.push({ iso, flags: f });
-  }
-  return { counts, days: list };
-}

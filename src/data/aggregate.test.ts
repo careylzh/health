@@ -1,9 +1,8 @@
-// SYNTHETIC data only. End-to-end: sheet rows → nights → summary → bullets. Checks that every
+// SYNTHETIC data only. End-to-end: sheet rows → nights → summary. Checks that every
 // stated condition is counted once per day, negated ones not at all, and ranges are exact.
 import { describe, expect, it } from "vitest";
 import { parseSheet } from "./parse";
 import { nightQuality, summarise } from "./stats";
-import { buildBullets, countTags } from "./insights";
 import { HEADER, row } from "./fixtures";
 
 //            date     pharm positive                         negative                                          dur     sleep    wake   why remarks
@@ -69,16 +68,6 @@ describe("week summary", () => {
 
   it("body symptoms count once per day; 'no headache' is not a headache", () => {
     expect(week.body).toEqual({ headache: 2, gut: 1 }); // 29 (said twice) + 2/11; 31 stomach
-  });
-
-  it("bullets carry exactly those numbers", () => {
-    const b = buildBullets(week, countTags(week.window), week.window.length);
-    expect(b).toEqual([
-      { kind: "sleep", avg: 30.5 / 5, fragmented: 1, nights: 5 },
-      { kind: "mood", low: ["lowMood", 1], up: 1, days: 7 },
-      { kind: "appetite", good: 1, mixed: 0, dipped: 0, poor: 1, mixedWith: null },
-      { kind: "body", top: [["headache", 2], ["gut", 1]] },
-    ]);
   });
 });
 
