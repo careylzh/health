@@ -1,5 +1,5 @@
 # 0009 — Green has no fixed meaning; days since TCM; blank pharmacology = no change
-**Date:** 2026-11-18 · **Status:** accepted (amends 0008)
+**Date:** 2026-11-18 · **Status:** accepted (amends 0008); page parts replaced by 0011
 
 ## Context
 Carey (2026-11-18):

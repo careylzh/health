@@ -19,7 +19,7 @@ pulled live, read-only, from a Google Sheet (one tab per year). Human overview: 
 
 ## Product rules (these outrank "nice to have")
 - **Concise above all.** One idea per screen. Big number, short label, done. No raw note dumps,
-  no paragraphs, no dense tables. If a screen needs scrolling to be understood, split it.
+  no paragraphs, no dense tables. One page, graphs before words (decision 0011).
 - **Mobile first**, then iPad, then desktop. Test at 375 px wide before anything else.
 - **Bilingual UI** (English / 中文). Every user-visible string goes through `src/i18n.ts`;
   no hard-coded copy in components. Add both languages in the same change.
@@ -45,7 +45,7 @@ exits 0.
 ## Invariants — do not break
 - **The sheet tab is chosen by the current calendar year** (`String(new Date().getFullYear())`),
   and the previous year is also fetched so "past week/month" works across New Year. Never
-  hard-code `"2026"` anywhere outside tests.
+  hard-code `"2026"` anywhere outside tests (one exception: `milestones.ts`, decision 0011).
 - **A missing tab silently returns the FIRST tab** from the Google `gviz` endpoint — it does
   not 404. Any year-fetch must survive that (see `docs/decisions/0002-data-source.md`).
 - **Vite `base` is `/health/`** (GitHub Pages project site). Asset URLs must be relative to it.

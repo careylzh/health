@@ -3,10 +3,10 @@
 A small, mobile-first page for showing my recent health log to doctors and friends in under a
 minute. It reads live from my Google Sheet (one tab per year) and shows:
 
-- **Average sleep per night** for the past week / 2 weeks / month (dropdown)
-- **Night-by-night chart**
-- **Fragmented sleep**: how many nights I went back to sleep after waking, and how much that added
-- **Mood & appetite at a glance**: short tallies taken from my notes
+- **Medication milestones**: five key decisions on a timeline (names behind a passcode)
+- **Three numbers**: average sleep, broken nights, nights logged
+- **Day by day**: when I slept, with mood, appetite and body lined up underneath
+- **Sleep calendar**: hours per night at a glance
 
 English / 中文 toggle in the corner. Works on phone, iPad and desktop.
 

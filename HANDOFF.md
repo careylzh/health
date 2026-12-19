@@ -60,5 +60,11 @@ Rules and commands → [AGENTS.md](AGENTS.md). Open work → [TODO.md](TODO.md).
   (decision 0010). 74 pytest tests.
   - **Not yet seen:** the deployed bot asking the new questions in Telegram.
 
+- 2026-12-19: the site is one visual page (decision 0011). This replaces the four screens, drawer and
+  Medication page described above.
+  - Verified: 409 Vitest tests; build green; walked against the live sheet at 375 px (EN, 中文, locked,
+    unlocked, 30 and 90 days) and 1200 px. All five milestones found their dates.
+  - **Not yet seen:** a real phone.
+
 ## Next
 Top of [TODO.md](TODO.md).

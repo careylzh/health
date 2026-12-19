@@ -4,6 +4,11 @@ Dated history, newest first. Versions follow `scripts/version.sh` (semantic).
 
 ## [Unreleased]
 
+### 2026-12-19 — One visual page with medication milestones
+- The site is now a single page: a five-point medication timeline, three numbers, one day-by-day
+  picture (sleep, mood, appetite, body, red days, medication) and a sleep calendar (decision 0011).
+- Removed: the TCM day counter, before/since table, green-note list, drawer pages and text bullets.
+
 ### 2026-12-19 — Bot asks what you're testing for and meds-to-symptom mapping
 - Two new sheet columns before Positive Observations: **What you’re testing for** (C) and
   **Meds-to-Symptom Mapping** (D). The bot asks for both, in that order, before the positive

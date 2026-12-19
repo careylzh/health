@@ -5,7 +5,7 @@ State → [HANDOFF.md](HANDOFF.md). Tick a box only for behaviour you observed (
 ## Next up
 - [x] Carey set the meds passcode; hash deployed 2026-11-18.
 - [x] `flags` tab written by the bot after the 2026-11-18 deploy (27 good / 11 no-sleep / 1 severe).
-- [ ] Walk the live drawer pages on a phone: real highlight counts, passcode unlocks Medication.
+- [ ] Carey: check the five milestones, and walk the one-page site on a real phone (decision 0011).
 - [ ] 31 Dec 2026: check that the bot created the `2027` tab and messaged the chat. On 1 Jan,
       check that the site reads it.
 - [ ] Carey: connect GitHub in the Claude app's Code tab, then ship one change from the phone to
@@ -13,9 +13,7 @@ State → [HANDOFF.md](HANDOFF.md). Tick a box only for behaviour you observed (
 - [ ] Sleep Log bot: deployed to the DigitalOcean droplet 2026-11-04. Check that the 08:00 SGT
       question arrives on 2026-11-05, then tick this.
 - [ ] Walk the live site on a real phone and iPad in both languages; note anything cluttered.
-- [ ] "Share/present" mode: hide the dropdown and toggle, auto-advance screens every ~8 s.
 - [ ] Custom date range (from/to) in addition to the presets.
-- [ ] Sleep timing screen: typical bedtime / wake time (median) for the range.
 - [ ] Offline/last-good cache: keep the last successful fetch in `localStorage` for clinic Wi-Fi.
 
 ## Ideas (not committed to)
